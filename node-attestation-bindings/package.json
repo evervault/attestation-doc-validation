@@ -1,6 +1,6 @@
 {
   "name": "@evervault/attestation-bindings",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "main": "index.js",
   "types": "index.d.ts",
   "napi": {
@@ -19,7 +19,7 @@
       ]
     }
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "devDependencies": {
     "@napi-rs/cli": "^2.14.3",
     "@types/node": "^20.11.5",

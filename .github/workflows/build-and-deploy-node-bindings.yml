@@ -5,11 +5,12 @@ env:
   SUBDIRECTORY: node-attestation-bindings
   MACOSX_DEPLOYMENT_TARGET: '10.13'
 on:
+  push:
+    tags:
+      - 'node/v*'
   # push:
   #   branches:
   #     - main
-  #   tags:
-  #     - 'node/v*'
   #   paths-ignore:
   #     - '**/*.md'
   #     - LICENSE
@@ -447,6 +448,11 @@ jobs:
       - name: Move artifacts
         working-directory: ${{ env.SUBDIRECTORY }}
         run: yarn artifacts
+      - name: Add LICENSE to all packages
+        working-directory: ${{ env.SUBDIRECTORY }}
+        run: |
+          cp ../LICENSE .
+          for dir in npm/*/; do cp ../LICENSE "$dir"; done
       - name: List packages
         working-directory: ${{ env.SUBDIRECTORY }}
         run: ls -R ./npm

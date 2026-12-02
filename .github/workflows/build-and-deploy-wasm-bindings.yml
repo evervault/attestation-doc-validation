@@ -73,6 +73,9 @@ jobs:
             --release \
             --target web
 
+      - name: Add LICENSE to package
+        run: cp LICENSE wasm-attestation-bindings/pkg/
+
       - name: Publish to NPM
         run: npm publish --access public
         working-directory: wasm-attestation-bindings/pkg
