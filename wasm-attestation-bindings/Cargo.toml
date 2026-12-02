@@ -2,8 +2,9 @@
 authors = ["Evervault Engineering engineering@evervault.com"]
 edition = "2021"
 name = "wasm-attestation-bindings"
+license = "Apache-2.0"
 publish = false
-version = "0.3.1"
+version = "0.3.2"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
