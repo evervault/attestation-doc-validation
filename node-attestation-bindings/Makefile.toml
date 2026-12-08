@@ -4,7 +4,7 @@ CARGO_MAKE_EXTEND_WORKSPACE_MAKEFILE = true
 [tasks.lint]
 install_crate = "clippy"
 command = "cargo"
-args = ["clippy", "--", "-W", "clippy::pedantic"]
+args = ["clippy", "--", "-D", "clippy::all", "-W", "clippy::pedantic"]
 
 [tasks.format]
 install_crate = "rustfmt"
@@ -17,22 +17,25 @@ args = ["clean"]
 
 [tasks.install_deps]
 command = "yarn"
+args = ["install", "--immutable"]
 
 [tasks.build]
-dependencies = ["clean","install_deps"]
+dependencies = ["clean", "install_deps"]
 command = "yarn"
 args = ["run", "build"]
 
-[tasks.add_lib_faketime]
-script = '''
-sudo apt-get install -y libfaketime
-'''
+# Run the test suite against an already-built binary, with the clock faked to a
+# date when the fixtures were valid. Linux only.
+[tasks.test_prebuilt]
+command = "sh"
+args = ["scripts/with-faketime.sh", "yarn", "test"]
+
+[tasks.smoke_pack]
+command = "sh"
+args = ["scripts/with-faketime.sh", "yarn", "smoke:pack"]
 
 [tasks.test]
-dependencies = ["build", "add_lib_faketime"]
-env = { "LD_PRELOAD" = "/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1", "FAKETIME" = "2023-09-18 15:16:05" }
-command = "yarn"
-args = ["test"]
+dependencies = ["build", "test_prebuilt"]
 
 [tasks.ci]
-dependencies = ["lint","format","test"]
+dependencies = ["lint", "format", "test", "smoke_pack"]
