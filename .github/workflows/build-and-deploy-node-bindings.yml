@@ -187,7 +187,7 @@ jobs:
         working-directory: ${{ env.SUBDIRECTORY }}
         run: yarn install
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-x86_64-unknown-linux-gnu
           path: ${{ env.SUBDIRECTORY }}
@@ -230,7 +230,7 @@ jobs:
           yarn config set supportedArchitectures.libc "musl"
           yarn install
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-x86_64-unknown-linux-musl
           path: ${{ env.SUBDIRECTORY }}
@@ -262,7 +262,7 @@ jobs:
           docker run --rm --privileged multiarch/qemu-user-static:register
           --reset
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-aarch64-unknown-linux-gnu
           path: ${{ env.SUBDIRECTORY }}
@@ -300,7 +300,7 @@ jobs:
   #     - uses: actions/checkout@v7
   #     - run: docker run --rm --privileged multiarch/qemu-user-static:register --reset
   #     - name: Download artifacts
-  #       uses: actions/download-artifact@v8.0.1
+  #       uses: actions/download-artifact@v8.0.2
   #       with:
   #         name: bindings-aarch64-unknown-linux-musl
   #         path: ${{ env.SUBDIRECTORY }}
@@ -344,7 +344,7 @@ jobs:
           docker run --rm --privileged multiarch/qemu-user-static:register
           --reset
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-armv7-unknown-linux-gnueabihf
           path: ${{ env.SUBDIRECTORY }}
@@ -389,12 +389,12 @@ jobs:
       - name: Install dependencies
         run: yarn install
       - name: Download macOS x64 artifact
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-x86_64-apple-darwin
           path: ${{ env.SUBDIRECTORY }}/artifacts
       - name: Download macOS arm64 artifact
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-aarch64-apple-darwin
           path: ${{ env.SUBDIRECTORY }}/artifacts
@@ -443,7 +443,7 @@ jobs:
         working-directory: ${{ env.SUBDIRECTORY }}
         run: yarn install
       - name: Download all artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           path: ${{ env.SUBDIRECTORY }}/artifacts
       - name: Move artifacts
