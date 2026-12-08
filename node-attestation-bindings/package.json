@@ -8,24 +8,25 @@
     "index.d.ts"
   ],
   "napi": {
-    "name": "evervault-attestation-bindings",
-    "triples": {
-      "additional": [
-        "aarch64-apple-darwin",
-        "aarch64-linux-android",
-        "aarch64-unknown-linux-gnu",
-        "aarch64-unknown-linux-musl",
-        "armv7-unknown-linux-gnueabihf",
-        "x86_64-unknown-linux-musl",
-        "i686-pc-windows-msvc",
-        "armv7-linux-androideabi",
-        "universal-apple-darwin"
-      ]
-    }
+    "binaryName": "evervault-attestation-bindings",
+    "targets": [
+      "x86_64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-apple-darwin",
+      "aarch64-linux-android",
+      "aarch64-unknown-linux-gnu",
+      "aarch64-unknown-linux-musl",
+      "armv7-unknown-linux-gnueabihf",
+      "x86_64-unknown-linux-musl",
+      "i686-pc-windows-msvc",
+      "armv7-linux-androideabi",
+      "universal-apple-darwin"
+    ]
   },
   "license": "Apache-2.0",
   "devDependencies": {
-    "@napi-rs/cli": "^2.14.3",
+    "@napi-rs/cli": "^3.6.2",
     "@types/node": "^26.6.11",
     "ava": "^5.2.0",
     "typescript": "^5"
@@ -43,20 +44,21 @@
     "tar@>=7.0.0 <7.5.21": "^7.5.21"
   },
   "engines": {
-    "node": ">= 10"
+    "node": ">= 18"
   },
   "scripts": {
     "artifacts": "napi artifacts",
     "build": "napi build --platform --release",
     "build:debug": "napi build --platform",
     "build:test": "tsc -p tsconfig.json",
-    "prepublishOnly": "napi prepublish -t npm",
+    "prepublishOnly": "napi pre-publish -t npm --no-gh-release",
     "test": "yarn build:test && ava",
     "test:portable": "yarn build:test && ava test-dist/__test__/inputs.spec.js test-dist/__test__/worker.spec.js",
     "smoke:pack": "yarn build:test && node test-dist/scripts/pack-smoke.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "universal": "napi universal",
-    "version": "napi version"
+    "universal": "napi universalize",
+    "version": "napi version",
+    "smoke:release-layout": "yarn build:test && node test-dist/scripts/verify-release-layout.js"
   },
   "packageManager": "yarn@3.3.1",
   "repository": "https://github.com/evervault/attestation-doc-validation",

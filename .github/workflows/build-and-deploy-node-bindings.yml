@@ -8,16 +8,22 @@ on:
   push:
     tags:
       - 'node/v*'
-  # push:
-  #   branches:
-  #     - main
-  #   paths-ignore:
-  #     - '**/*.md'
-  #     - LICENSE
-  #     - '**/*.gitignore'
-  #     - .editorconfig
-  #     - docs/**
-  # pull_request: null
+  # Rehearse the whole release on every pull request that can affect it: build
+  # every target, test every binary we can run, assemble the npm packages and
+  # dry-run the publish. Only a node/v* tag publishes.
+  pull_request:
+    paths:
+      - node-attestation-bindings/**
+      - .github/workflows/build-and-deploy-node-bindings.yml
+      - Cargo.lock
+      - test-data/**
+      - test-specs/**
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+permissions:
+  contents: read
 jobs:
   build:
     strategy:
@@ -26,63 +32,38 @@ jobs:
         settings:
           - host: macos-latest
             target: x86_64-apple-darwin
-            build: |
-              yarn build --target x86_64-apple-darwin
-              strip -x *.node
-          - host: windows-latest
-            build: yarn build
-            target: x86_64-pc-windows-msvc
-          - host: windows-latest
-            build: yarn build --target i686-pc-windows-msvc
-            target: i686-pc-windows-msvc
-          - host: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-x64
-            build:
-              set -e && rustup update stable && rustup default stable && yarn build --target x86_64-unknown-linux-gnu && strip
-              *.node
-          - host: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-alpine
-            build: set -e && rustup update stable && rustup default stable && apk add perl openssl && yarn build && strip *.node
+            build: yarn build --target x86_64-apple-darwin --strip
           - host: macos-latest
             target: aarch64-apple-darwin
-            build: |
-              yarn build --target aarch64-apple-darwin
-              strip -x *.node
+            build: yarn build --target aarch64-apple-darwin --strip
+          - host: windows-latest
+            target: x86_64-pc-windows-msvc
+            build: yarn build --target x86_64-pc-windows-msvc
+          - host: windows-latest
+            target: i686-pc-windows-msvc
+            build: yarn build --target i686-pc-windows-msvc
+          - host: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            build: yarn build --target x86_64-unknown-linux-gnu --use-napi-cross --strip
           - host: ubuntu-latest
             target: aarch64-unknown-linux-gnu
-            docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-aarch64
-            build:
-              set -e && rustup update stable && rustup default stable && rustup target add aarch64-unknown-linux-gnu && yarn build --target aarch64-unknown-linux-gnu &&
-              aarch64-unknown-linux-gnu-strip *.node
+            build: yarn build --target aarch64-unknown-linux-gnu --use-napi-cross --strip
           - host: ubuntu-latest
             target: armv7-unknown-linux-gnueabihf
-            setup: |
-              sudo apt-get update
-              sudo apt-get install gcc-arm-linux-gnueabihf -y
-            build: |
-              yarn build --target=armv7-unknown-linux-gnueabihf
-              arm-linux-gnueabihf-strip *.node
+            build: yarn build --target armv7-unknown-linux-gnueabihf --use-napi-cross --strip
           - host: ubuntu-latest
-            target: aarch64-linux-android
-            build: |
-              yarn build --target aarch64-linux-android
-              ${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip *.node
-          - host: ubuntu-latest
-            target: armv7-linux-androideabi
-            build: |
-              yarn build --target armv7-linux-androideabi
-              ${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip *.node
+            target: x86_64-unknown-linux-musl
+            build: yarn build --target x86_64-unknown-linux-musl -x --strip
           - host: ubuntu-latest
             target: aarch64-unknown-linux-musl
-            docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-alpine
-            build:
-              set -e && rustup update stable && rustup default stable && apk add perl openssl && rustup target add
-              aarch64-unknown-linux-musl && yarn build --target
-              aarch64-unknown-linux-musl &&
-              /aarch64-linux-musl-cross/bin/aarch64-linux-musl-strip *.node
-    name: stable - ${{ matrix.settings.target }} - node@18
+            build: yarn build --target aarch64-unknown-linux-musl -x --strip
+          - host: ubuntu-latest
+            target: aarch64-linux-android
+            build: yarn build --target aarch64-linux-android --strip
+          - host: ubuntu-latest
+            target: armv7-linux-androideabi
+            build: yarn build --target armv7-linux-androideabi --strip
+    name: Build ${{ matrix.settings.target }}
     runs-on: ${{ matrix.settings.host }}
     defaults:
       run:
@@ -91,15 +72,14 @@ jobs:
       - uses: actions/checkout@v7
       - name: Setup node
         uses: actions/setup-node@v7
-        if: ${{ !matrix.settings.docker }}
         with:
-          node-version: 18
+          # @napi-rs/cli 3 needs Node >= 20.12 to run.
+          node-version: 24
           check-latest: true
           cache: yarn
           cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
-      - name: Install
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        if: ${{ !matrix.settings.docker }}
         with:
           toolchain: stable
           targets: ${{ matrix.settings.target }}
@@ -110,49 +90,26 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
-            .cargo-cache
+            ~/.napi-rs
             target/
-          key: ${{ matrix.settings.target }}-cargo-${{ matrix.settings.host }}
-      - uses: goto-bus-stop/setup-zig@v2
-        if: ${{ matrix.settings.target == 'armv7-unknown-linux-gnueabihf' }}
+          key: ${{ matrix.settings.target }}-cargo-${{ matrix.settings.host }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ matrix.settings.target }}-cargo-${{ matrix.settings.host }}-
+      - name: Setup zig
+        if: ${{ contains(matrix.settings.target, 'musl') }}
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
-          version: 0.10.0
-      - name: Setup toolchain
-        run: ${{ matrix.settings.setup }}
-        if: ${{ matrix.settings.setup }}
-        shell: bash
-      - name: Setup node x86
-        if: matrix.settings.target == 'i686-pc-windows-msvc'
-        run: yarn config set supportedArchitectures.cpu "ia32"
-        shell: bash
+          version: 0.15.2
+      - name: Install cargo-zigbuild
+        if: ${{ contains(matrix.settings.target, 'musl') }}
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tool: cargo-zigbuild
       - name: Install dependencies
-        run: yarn install
-      - name: Setup node x86
-        uses: actions/setup-node@v7
-        if: matrix.settings.target == 'i686-pc-windows-msvc'
-        with:
-          node-version: 18
-          check-latest: true
-          cache: yarn
-          architecture: x86
-          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
-      - name: Build in docker
-        uses: addnab/docker-run-action@v3
-        if: ${{ matrix.settings.docker }}
-        with:
-          image: ${{ matrix.settings.docker }}
-          options:
-            '--user 0:0 -v ${{ github.workspace
-            }}/.cargo-cache/git/db:/usr/local/cargo/git/db -v ${{
-            github.workspace
-            }}/.cargo/registry/cache:/usr/local/cargo/registry/cache -v ${{
-            github.workspace
-            }}/.cargo/registry/index:/usr/local/cargo/registry/index -v ${{
-            github.workspace }}/${{ env.SUBDIRECTORY }}:/build -w /build'
-          run: ${{ matrix.settings.build }}
+        run: yarn install --immutable
       - name: Build
         run: ${{ matrix.settings.build }}
-        if: ${{ !matrix.settings.docker }}
         shell: bash
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -160,19 +117,103 @@ jobs:
           name: bindings-${{ matrix.settings.target }}
           path: ./${{ env.SUBDIRECTORY }}/${{ env.APP_NAME }}.*.node
           if-no-files-found: error
-  # Node version has been descoped to v18 for the following tests. Tests on 14 and 16 are hanging.
-  test-linux-x64-gnu-binding:
-    name: Test bindings on Linux-x64-gnu - node@${{ matrix.node }}
-    needs:
-      - build
+
+  # Linux binaries are tested inside the stock Node images (Debian for glibc,
+  # Alpine for musl), with the clock faked so the full attestation suite runs.
+  test-linux:
+    name: Test ${{ matrix.target }} - node@${{ matrix.node }}
+    needs: build
     strategy:
       fail-fast: false
       matrix:
-        node:
-          # - "14"
-          # - "16"
-          - '18'
-    runs-on: ubuntu-latest
+        target:
+          - x86_64-unknown-linux-gnu
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-gnu
+          - aarch64-unknown-linux-musl
+          - armv7-unknown-linux-gnueabihf
+        # Keep in step with "engines" in package.json.
+        node: ['18', '22', '24']
+        exclude:
+          # No official armv7 images for Node 24.
+          - target: armv7-unknown-linux-gnueabihf
+            node: '24'
+    runs-on: ${{ contains(matrix.target, 'aarch64') && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
+      - name: Install dependencies and compile tests
+        working-directory: ${{ env.SUBDIRECTORY }}
+        run: |
+          yarn install --immutable
+          yarn build:test
+      - name: Download artifact
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: bindings-${{ matrix.target }}
+          path: ${{ env.SUBDIRECTORY }}
+      - name: Select image
+        id: docker
+        run: |
+          case "${{ matrix.target }}" in
+            aarch64-*) echo "platform=linux/arm64" >> "$GITHUB_OUTPUT" ;;
+            armv7-*) echo "platform=linux/arm/v7" >> "$GITHUB_OUTPUT" ;;
+            *) echo "platform=linux/amd64" >> "$GITHUB_OUTPUT" ;;
+          esac
+          case "${{ matrix.target }}" in
+            *-musl) echo "image=node:${{ matrix.node }}-alpine" >> "$GITHUB_OUTPUT" ;;
+            *) echo "image=node:${{ matrix.node }}-slim" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Set up QEMU
+        if: ${{ contains(matrix.target, 'armv7') }}
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm
+      - name: Test and packaging smoke test
+        run: |
+          docker run --rm --platform "${{ steps.docker.outputs.platform }}" \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE/$SUBDIRECTORY" \
+            "${{ steps.docker.outputs.image }}" \
+            sh -c 'node --version &&
+              sh scripts/with-faketime.sh node node_modules/ava/entrypoints/cli.mjs &&
+              sh scripts/with-faketime.sh node test-dist/scripts/pack-smoke.js'
+
+  # No libfaketime on macOS or Windows, so these run the clock-independent
+  # tests: loading, input handling, worker_threads teardown and packaging.
+  test-macos-windows:
+    name: Test ${{ matrix.settings.target }} - node@${{ matrix.node }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - host: windows-latest
+            target: x86_64-pc-windows-msvc
+            architecture: x64
+          - host: windows-latest
+            target: i686-pc-windows-msvc
+            architecture: x86
+          - host: macos-latest
+            target: aarch64-apple-darwin
+            architecture: arm64
+          - host: macos-latest
+            target: x86_64-apple-darwin
+            architecture: x64
+        node: ['18', '22', '24']
+        exclude:
+          # No 32-bit Windows builds of Node 24.
+          - settings:
+              target: i686-pc-windows-msvc
+            node: '24'
+    runs-on: ${{ matrix.settings.host }}
+    defaults:
+      run:
+        working-directory: ${{ env.SUBDIRECTORY }}
     steps:
       - uses: actions/checkout@v7
       - name: Setup node
@@ -180,199 +221,24 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           check-latest: true
+          architecture: ${{ matrix.settings.architecture }}
           cache: yarn
           cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
-      - uses: davidB/rust-cargo-make@eb4338cc4e8145107109b722ee749f23e61455f0
       - name: Install dependencies
-        working-directory: ${{ env.SUBDIRECTORY }}
-        run: yarn install
-      - name: Download artifacts
+        run: yarn install --immutable
+      - name: Download artifact
         uses: actions/download-artifact@v8.0.2
         with:
-          name: bindings-x86_64-unknown-linux-gnu
+          name: bindings-${{ matrix.settings.target }}
           path: ${{ env.SUBDIRECTORY }}
-      - name: List packages
-        run: ls -R .
-        shell: bash
-      - name: Test bindings
-        working-directory: ${{ env.SUBDIRECTORY }}
-        run: cargo make test
-  test-linux-x64-musl-binding:
-    name: Test bindings on x86_64-unknown-linux-musl - node@${{ matrix.node }}
-    needs:
-      - build
-    strategy:
-      fail-fast: false
-      matrix:
-        node:
-          # - "14"
-          # - "16"
-          - '18'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Setup node
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node }}
-          check-latest: true
-          cache: yarn
-          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
-      - name: Setup rust toolchain
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
-      - uses: davidB/rust-cargo-make@eb4338cc4e8145107109b722ee749f23e61455f0
-      - name: Install dependencies
-        working-directory: ${{ env.SUBDIRECTORY }}
-        run: |
-          yarn config set supportedArchitectures.libc "musl"
-          yarn install
-      - name: Download artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: bindings-x86_64-unknown-linux-musl
-          path: ${{ env.SUBDIRECTORY }}
-      - name: List packages
-        working-directory: ${{ env.SUBDIRECTORY }}
-        run: ls -R .
-        shell: bash
-      - name: Test bindings
-        working-directory: ${{ env.SUBDIRECTORY }}
-        run: cargo make test
-  test-linux-aarch64-gnu-binding:
-    name: Test bindings on aarch64-unknown-linux-gnu - node@${{ matrix.node }}
-    needs:
-      - build
-    strategy:
-      fail-fast: false
-      matrix:
-        node:
-          # - "14"
-          # - "16"
-          - '18'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ${{ env.SUBDIRECTORY }}
-    steps:
-      - uses: actions/checkout@v7
-      - run:
-          docker run --rm --privileged multiarch/qemu-user-static:register
-          --reset
-      - name: Download artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: bindings-aarch64-unknown-linux-gnu
-          path: ${{ env.SUBDIRECTORY }}
-      - name: List packages
-        run: ls -R .
-        shell: bash
-      - name: Install dependencies
-        run: |
-          yarn config set supportedArchitectures.cpu "arm64"
-          yarn config set supportedArchitectures.libc "glibc"
-          yarn install
-      - name: Setup and run tests
-        uses: addnab/docker-run-action@v3
-        with:
-          image: ghcr.io/napi-rs/napi-rs/nodejs:aarch64-${{ matrix.node }}
-          options:
-            '-v ${{ github.workspace }}/${{ env.SUBDIRECTORY }}:/build -v ${{
-            github.workspace }}/test-specs:/test-specs -v ${{ github.workspace
-            }}/test-data:/test-data -w /build'
-          run: |
-            set -e
-            apt-get install -y libfaketime
-            export FAKETIME="2023-09-18 15:16:05"
-            LD_PRELOAD=/usr/lib/aarch64-linux-gnu/faketime/libfaketime.so.1 yarn test
-            ls -la
-  # test-linux-aarch64-musl-binding:
-  #   name: Test bindings on aarch64-unknown-linux-musl - node@${{ matrix.node }}
-  #   needs:
-  #     - build
-  #   runs-on: ubuntu-latest
-  #   defaults:
-  #     run:
-  #       working-directory: ${{ env.SUBDIRECTORY }}
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #     - run: docker run --rm --privileged multiarch/qemu-user-static:register --reset
-  #     - name: Download artifacts
-  #       uses: actions/download-artifact@v8.0.2
-  #       with:
-  #         name: bindings-aarch64-unknown-linux-musl
-  #         path: ${{ env.SUBDIRECTORY }}
-  #     - name: List packages
-  #       run: ls -R .
-  #       shell: bash
-  #     - name: Install dependencies
-  #       run: |
-  #         yarn config set supportedArchitectures.cpu "arm64"
-  #         yarn config set supportedArchitectures.libc "musl"
-  #         yarn install
-  #     - name: Setup and run tests
-  #       uses: addnab/docker-run-action@v3
-  #       with:
-  #         image: multiarch/alpine:aarch64-latest-stable
-  #         options: "-v ${{ github.workspace }}/${{ env.SUBDIRECTORY }}:/build -v ${{ github.workspace }}/test-specs:/test-specs -v ${{ github.workspace }}/test-data:/test-data -w /build"
-  #         run: |
-  #           apk upgrade ; apk update ; apk add nodejs npm yarn
-  #           apk add libfaketime --repository=https://dl-cdn.alpinelinux.org/alpine/edge/testing
-  #           export FAKETIME="2023-09-18 15:16:05"
-  #           LD_PRELOAD=/usr/lib/faketime/libfaketime.so.1 yarn test || exit 1
-  test-linux-arm-gnueabihf-binding:
-    name:
-      Test bindings on armv7-unknown-linux-gnueabihf - node@${{ matrix.node }}
-    needs:
-      - build
-    strategy:
-      fail-fast: false
-      matrix:
-        node:
-          # - "14"
-          # - "16"
-          - '18'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ${{ env.SUBDIRECTORY }}
-    steps:
-      - uses: actions/checkout@v7
-      - run:
-          docker run --rm --privileged multiarch/qemu-user-static:register
-          --reset
-      - name: Download artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: bindings-armv7-unknown-linux-gnueabihf
-          path: ${{ env.SUBDIRECTORY }}
-      - name: List packages
-        run: ls -R .
-        shell: bash
-      - name: Install dependencies
-        run: |
-          yarn config set supportedArchitectures.cpu "arm"
-          yarn install
-      - name: Setup and run tests
-        uses: addnab/docker-run-action@v3
-        with:
-          image: ghcr.io/napi-rs/napi-rs/nodejs:armhf-${{ matrix.node }}
-          options:
-            '-v ${{ github.workspace }}/${{ env.SUBDIRECTORY }}:/build -v ${{
-            github.workspace }}/test-specs/ga:/test-specs/ga -v ${{
-            github.workspace }}/test-data:/test-data -w /build'
-          run: |
-            set -e
-            apt-get install -y libfaketime
-            export FAKETIME="2023-09-18 15:16:05"
-            LD_PRELOAD=/usr/lib/arm-linux-gnueabihf/faketime/libfaketime.so.1 yarn test
-            ls -la
+      - name: Test (portable suite)
+        run: yarn test:portable
+      - name: Packaging smoke test (portable suite)
+        run: yarn smoke:pack --portable
+
   universal-macOS:
-    name: Build universal macOS binary
-    needs:
-      - build
+    name: Build and test universal macOS binary
+    needs: build
     runs-on: macos-latest
     defaults:
       run:
@@ -382,84 +248,109 @@ jobs:
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: 24
           check-latest: true
           cache: yarn
           cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
       - name: Install dependencies
-        run: yarn install
+        run: yarn install --immutable
+      # `napi universalize` reads the per-arch binaries from the package root.
       - name: Download macOS x64 artifact
         uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-x86_64-apple-darwin
-          path: ${{ env.SUBDIRECTORY }}/artifacts
+          path: ${{ env.SUBDIRECTORY }}
       - name: Download macOS arm64 artifact
         uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-aarch64-apple-darwin
-          path: ${{ env.SUBDIRECTORY }}/artifacts
+          path: ${{ env.SUBDIRECTORY }}
       - name: Combine binaries
         run: yarn universal
+      - name: Test the universal binary on its own
+        run: |
+          mkdir ../per-arch
+          mv ${{ env.APP_NAME }}.darwin-x64.node ${{ env.APP_NAME }}.darwin-arm64.node ../per-arch/
+          lipo -info ${{ env.APP_NAME }}.darwin-universal.node
+          yarn test:portable
+          yarn smoke:pack --abi darwin-universal --portable
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: bindings-universal-apple-darwin
-          path: ${{ env.SUBDIRECTORY }}/${{ env.APP_NAME }}.*.node
+          path: ./${{ env.SUBDIRECTORY }}/${{ env.APP_NAME }}.darwin-universal.node
           if-no-files-found: error
+
   publish:
-    name: Publish
+    name: ${{ startsWith(github.ref, 'refs/tags/node/v') && 'Publish' || 'Publish (dry run)' }}
     runs-on: ubuntu-latest
-    if: ${{ startsWith(github.ref,'refs/tags/node/v') }}
     needs:
-      - test-linux-x64-gnu-binding
-      - test-linux-x64-musl-binding
-      - test-linux-aarch64-gnu-binding
-      # - test-linux-aarch64-musl-binding
-      - test-linux-arm-gnueabihf-binding
+      - build
+      - test-linux
+      - test-macos-windows
       - universal-macOS
+    defaults:
+      run:
+        working-directory: ${{ env.SUBDIRECTORY }}
     steps:
-      - name: Get version from tag
-        id: get-version
-        run: |
-          echo "using version tag ${GITHUB_REF:16}"
       - uses: actions/checkout@v7
-      - name: Assert versions match
+      - name: Assert tag matches package.json version
+        if: ${{ startsWith(github.ref, 'refs/tags/node/v') }}
         run: |
-          PACKAGE_VERSION=$(cat ./node-attestation-bindings/package.json | jq .version | tr -d '"')
-          if [ "$PACKAGE_VERSION" != "${GITHUB_REF:16}" ]; then
-            echo "Version in tag does not match package.json"
-            echo "Expected $PACKAGE_VERSION, Found ${GITHUB_REF:16}"
+          PACKAGE_VERSION=$(jq -r .version package.json)
+          TAG_VERSION="${GITHUB_REF#refs/tags/node/v}"
+          if [ "$PACKAGE_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::Tag version $TAG_VERSION does not match package.json version $PACKAGE_VERSION"
             exit 1
           fi
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: 24
           check-latest: true
           cache: yarn
           cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
           registry-url: https://registry.npmjs.org/
       - name: Install dependencies
-        working-directory: ${{ env.SUBDIRECTORY }}
-        run: yarn install
+        run: yarn install --immutable
       - name: Download all artifacts
         uses: actions/download-artifact@v8.0.2
         with:
           path: ${{ env.SUBDIRECTORY }}/artifacts
-      - name: Move artifacts
-        working-directory: ${{ env.SUBDIRECTORY }}
+      - name: Move artifacts into the npm packages
         run: yarn artifacts
       - name: Add LICENSE to all packages
-        working-directory: ${{ env.SUBDIRECTORY }}
         run: |
           cp ../LICENSE .
           for dir in npm/*/; do cp ../LICENSE "$dir"; done
+      # Sets versions and optionalDependencies exactly as the real publish will,
+      # without publishing anything.
+      - name: Prepare platform packages
+        run: yarn napi pre-publish -t npm --no-gh-release --skip-optional-publish
+      - name: Verify release layout
+        run: yarn smoke:release-layout
+      - name: Packaging smoke test of the assembled linux-x64-gnu package (full suite)
+        run: sh scripts/with-faketime.sh node test-dist/scripts/pack-smoke.js --abi linux-x64-gnu
+      - name: Fetch the latest published binary
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          cd "$RUNNER_TEMP/baseline"
+          npm pack @evervault/attestation-bindings-linux-x64-gnu@latest --silent
+          tar xzf ./*.tgz
+      - name: Compare behaviour with the latest published release
+        run: |
+          sh scripts/with-faketime.sh node test-dist/scripts/compat-check.js \
+            --baseline "$RUNNER_TEMP/baseline/package/evervault-attestation-bindings.linux-x64-gnu.node" \
+            --candidate npm/linux-x64-gnu/${{ env.APP_NAME }}.linux-x64-gnu.node
       - name: List packages
-        working-directory: ${{ env.SUBDIRECTORY }}
         run: ls -R ./npm
-        shell: bash
+      - name: Publish dry run
+        if: ${{ !startsWith(github.ref, 'refs/tags/node/v') }}
+        run: |
+          for dir in npm/*/; do (cd "$dir" && npm publish --dry-run --access public); done
+          npm publish --dry-run --access public --ignore-scripts
       - name: Publish
-        working-directory: ${{ env.SUBDIRECTORY }}
+        if: ${{ startsWith(github.ref, 'refs/tags/node/v') }}
         run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
