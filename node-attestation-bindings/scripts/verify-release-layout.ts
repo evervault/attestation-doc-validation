@@ -50,7 +50,9 @@ for (const dir of platformDirs) {
   if (pkg.name !== `${main.name}-${dir}`) errors.push(`${where}: name is ${pkg.name}, expected ${main.name}-${dir}`)
   if (pkg.version !== main.version) errors.push(`${where}: version is ${pkg.version}, expected ${main.version}`)
   if (pkg.license !== main.license) errors.push(`${where}: license is ${pkg.license}, expected ${main.license}`)
-  if (!pkg.os?.length || !pkg.cpu?.length) errors.push(`${where}: "os" and "cpu" must be set, or npm installs it everywhere`)
+  if (!pkg.os?.length) errors.push(`${where}: "os" must be set, or npm installs it everywhere`)
+  // A universal binary runs on every CPU of its OS, so only it may omit "cpu".
+  if (!pkg.cpu?.length && !dir.endsWith('-universal')) errors.push(`${where}: "cpu" must be set`)
   if (!existsSync(join(path, 'LICENSE'))) errors.push(`${where}: no LICENSE file`)
 
   if (!pkg.main) {
