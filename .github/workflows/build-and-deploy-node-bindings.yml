@@ -170,19 +170,31 @@ jobs:
             *-musl) echo "image=node:${{ matrix.node }}-alpine" >> "$GITHUB_OUTPUT" ;;
             *) echo "image=node:${{ matrix.node }}-slim" >> "$GITHUB_OUTPUT" ;;
           esac
+          # The ARM gnu binaries (napi cross toolchain) read the real clock even
+          # with libfaketime preloaded, although `date` in the same image is faked.
+          # They run the clock-independent suite. arm64 musl still runs the full one.
+          case "${{ matrix.target }}" in
+            aarch64-unknown-linux-gnu|armv7-unknown-linux-gnueabihf) echo "suite=portable" >> "$GITHUB_OUTPUT" ;;
+            *) echo "suite=full" >> "$GITHUB_OUTPUT" ;;
+          esac
       - name: Set up QEMU
         if: ${{ contains(matrix.target, 'armv7') }}
         uses: docker/setup-qemu-action@v4
         with:
           platforms: arm
-      - name: Test and packaging smoke test
+      - name: Test and packaging smoke test (${{ steps.docker.outputs.suite }} suite)
         run: |
+          if [ "${{ steps.docker.outputs.suite }}" = full ]; then
+            TEST_CMD='sh scripts/with-faketime.sh node node_modules/ava/entrypoints/cli.mjs &&
+              sh scripts/with-faketime.sh node test-dist/scripts/pack-smoke.js'
+          else
+            TEST_CMD='node node_modules/ava/entrypoints/cli.mjs test-dist/__test__/inputs.spec.js test-dist/__test__/worker.spec.js &&
+              node test-dist/scripts/pack-smoke.js --portable'
+          fi
           docker run --rm --platform "${{ steps.docker.outputs.platform }}" \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE/$SUBDIRECTORY" \
             "${{ steps.docker.outputs.image }}" \
-            sh -c 'node --version &&
-              sh scripts/with-faketime.sh node node_modules/ava/entrypoints/cli.mjs &&
-              sh scripts/with-faketime.sh node test-dist/scripts/pack-smoke.js'
+            sh -c "node --version && $TEST_CMD"
 
   # No libfaketime on macOS or Windows, so these run the clock-independent
   # tests: loading, input handling, worker_threads teardown and packaging.
