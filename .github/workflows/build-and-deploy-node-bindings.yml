@@ -47,7 +47,8 @@ jobs:
             build: yarn build --target x86_64-unknown-linux-gnu --use-napi-cross --strip
           - host: ubuntu-latest
             target: aarch64-unknown-linux-gnu
-            build: yarn build --target aarch64-unknown-linux-gnu --use-napi-cross --strip
+            # ring's assembly needs __ARM_ARCH, which the napi cross GCC does not define for it.
+            build: CFLAGS_aarch64_unknown_linux_gnu="-D__ARM_ARCH=8" yarn build --target aarch64-unknown-linux-gnu --use-napi-cross --strip
           - host: ubuntu-latest
             target: armv7-unknown-linux-gnueabihf
             build: yarn build --target armv7-unknown-linux-gnueabihf --use-napi-cross --strip
