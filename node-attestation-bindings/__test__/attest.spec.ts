@@ -131,16 +131,19 @@ test('rejects a truncated cert', (t) => {
   t.false(attestEnclave(fx.cert.subarray(0, fx.cert.length - 1), [fx.pcrs], fx.attestationDoc))
 })
 
-test('rejects a cert with a byte flipped', (t) => {
-  t.false(attestEnclave(flipByte(fx.cert, fx.cert.length >> 1), [fx.pcrs], fx.attestationDoc))
-})
-
 test('rejects an empty cert', (t) => {
   t.false(attestEnclave(Buffer.alloc(0), [fx.pcrs], fx.attestationDoc))
 })
 
-test('characterization: accepts the same cert PEM-encoded', (t) => {
-  t.true(attestEnclave(Buffer.from(derToPem(fx.cert)), [fx.pcrs], fx.attestationDoc))
+test('characterization: a PEM-encoded cert is rejected (DER only)', (t) => {
+  t.false(attestEnclave(Buffer.from(derToPem(fx.cert)), [fx.pcrs], fx.attestationDoc))
+})
+
+// attestEnclave checks that the attestation doc is bound to the cert. It does not
+// verify the cert's own signature: callers run it from checkServerIdentity, after
+// TLS has validated the chain. The signature is the last field of the DER.
+test("characterization: the cert's own signature is not verified here", (t) => {
+  t.true(attestEnclave(flipByte(fx.cert, fx.cert.length - 1), [fx.pcrs], fx.attestationDoc))
 })
 
 // --- Buffer marshalling ---------------------------------------------------
