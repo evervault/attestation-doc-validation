@@ -38,4 +38,14 @@ if [ -z "$lib" ]; then
 fi
 
 echo "with-faketime: LD_PRELOAD=$lib FAKETIME=\"$FAKE_DATE\" $*" >&2
+
+# Fail fast, with a clear message, if the preload does not change the clock.
+shell_year=$(LD_PRELOAD="$lib" FAKETIME="$FAKE_DATE" date +%Y)
+node_year=$(LD_PRELOAD="$lib" FAKETIME="$FAKE_DATE" node -e 'process.stdout.write(String(new Date().getFullYear()))')
+echo "with-faketime: faked year as seen by date: $shell_year, by node: $node_year" >&2
+if [ "$shell_year" != "2023" ] || [ "$node_year" != "2023" ]; then
+  echo "with-faketime: libfaketime did not fake the clock in this environment" >&2
+  exit 1
+fi
+
 LD_PRELOAD="$lib" FAKETIME="$FAKE_DATE" exec "$@"
