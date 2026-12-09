@@ -364,9 +364,22 @@ jobs:
         run: ls -R ./npm
       - name: Publish dry run
         if: ${{ !startsWith(github.ref, 'refs/tags/node/v') }}
+        # npm refuses a dry run of a version that is already published, so use a
+        # prerelease version that nobody publishes, in every package.
+        env:
+          DRY_RUN_VERSION: 0.0.0-dry-run.${{ github.run_id }}.${{ github.run_attempt }}
         run: |
-          for dir in npm/*/; do (cd "$dir" && npm publish --dry-run --access public); done
-          npm publish --dry-run --access public --ignore-scripts
+          node -e '
+            const fs = require("fs"), v = process.env.DRY_RUN_VERSION
+            const files = ["package.json", ...fs.readdirSync("npm").map((d) => `npm/${d}/package.json`)]
+            for (const f of files) {
+              const pkg = JSON.parse(fs.readFileSync(f, "utf8"))
+              pkg.version = v
+              for (const dep of Object.keys(pkg.optionalDependencies ?? {})) pkg.optionalDependencies[dep] = v
+              fs.writeFileSync(f, JSON.stringify(pkg, null, 2) + "\n")
+            }'
+          for dir in npm/*/; do (cd "$dir" && npm publish --dry-run --access public --tag dry-run); done
+          npm publish --dry-run --access public --tag dry-run --ignore-scripts
       - name: Publish
         if: ${{ startsWith(github.ref, 'refs/tags/node/v') }}
         run: npm publish --access public
