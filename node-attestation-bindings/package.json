@@ -3,6 +3,10 @@
   "version": "1.0.1",
   "main": "index.js",
   "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
   "napi": {
     "name": "evervault-attestation-bindings",
     "triples": {
@@ -23,11 +27,14 @@
   "devDependencies": {
     "@napi-rs/cli": "^2.14.3",
     "@types/node": "^26.6.11",
-    "ava": "^5.2.0"
+    "ava": "^5.2.0",
+    "typescript": "^5"
   },
   "ava": {
-    "timeout": "3m",
-    "workerThreads": false
+    "files": [
+      "test-dist/__test__/**/*.spec.js"
+    ],
+    "timeout": "3m"
   },
   "resolutions": {
     "picomatch": "2.3.2",
@@ -42,8 +49,11 @@
     "artifacts": "napi artifacts",
     "build": "napi build --platform --release",
     "build:debug": "napi build --platform",
+    "build:test": "tsc -p tsconfig.json",
     "prepublishOnly": "napi prepublish -t npm",
-    "test": "ava",
+    "test": "yarn build:test && ava",
+    "test:portable": "yarn build:test && ava test-dist/__test__/inputs.spec.js test-dist/__test__/worker.spec.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "universal": "napi universal",
     "version": "napi version"
   },
