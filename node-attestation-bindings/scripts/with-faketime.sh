@@ -6,7 +6,11 @@
 # Usage: sh scripts/with-faketime.sh <command> [args...]
 set -eu
 
-FAKE_DATE="2023-09-18 15:16:05"
+# The "@" prefix starts the clock at this time and lets it run. Without it the
+# clock is frozen, so Node timers (timeouts, npm retries) never fire and a stuck
+# child process hangs until the CI job times out. The fixtures stay valid until
+# at least 17:18 that day (the Python tests use that time).
+FAKE_DATE="@2023-09-18 15:16:05"
 
 find_lib() {
   for dir in /usr/lib /usr/lib64 /usr/local/lib; do

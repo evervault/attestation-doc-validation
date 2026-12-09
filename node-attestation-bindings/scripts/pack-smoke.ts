@@ -35,14 +35,26 @@ function parseArgs(argv: string[]): { abi?: string; portable: boolean } {
   }
 }
 
+// npm can contact the registry (for example, for the optionalDependencies that
+// `napi pre-publish` adds). Under libfaketime the clock is in 2023, so TLS to the
+// registry fails or stalls. Run npm with the real clock.
+function realClockEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, NPM_CONFIG_UPDATE_NOTIFIER: 'false' }
+  delete env.LD_PRELOAD
+  delete env.FAKETIME
+  return env
+}
+
 function run(cmd: string, args: string[], opts: ExecFileSyncOptions = {}): string {
+  const isNpm = cmd === 'npm'
   return execFileSync(cmd, args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
     shell: process.platform === 'win32',
+    // Fail instead of hanging until the CI job times out.
+    timeout: 10 * 60 * 1000,
     ...opts,
-    // Under libfaketime the clock is in 2023, so npm's update check would fail TLS.
-    env: { ...process.env, NPM_CONFIG_UPDATE_NOTIFIER: 'false', ...opts.env },
+    env: { ...(isNpm ? realClockEnv() : process.env), ...opts.env },
   }) as string
 }
 

@@ -66,6 +66,7 @@ jobs:
             build: yarn build --target armv7-linux-androideabi --strip
     name: Build ${{ matrix.settings.target }}
     runs-on: ${{ matrix.settings.host }}
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ${{ env.SUBDIRECTORY }}
@@ -140,6 +141,7 @@ jobs:
           - target: armv7-unknown-linux-gnueabihf
             node: '24'
     runs-on: ${{ contains(matrix.target, 'aarch64') && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Setup node
@@ -224,6 +226,7 @@ jobs:
               target: i686-pc-windows-msvc
             node: '24'
     runs-on: ${{ matrix.settings.host }}
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: ${{ env.SUBDIRECTORY }}
@@ -253,6 +256,7 @@ jobs:
     name: Build and test universal macOS binary
     needs: build
     runs-on: macos-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: ${{ env.SUBDIRECTORY }}
@@ -297,6 +301,7 @@ jobs:
   publish:
     name: ${{ startsWith(github.ref, 'refs/tags/node/v') && 'Publish' || 'Publish (dry run)' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs:
       - build
       - test-linux
