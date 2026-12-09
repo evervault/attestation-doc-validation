@@ -21,7 +21,7 @@
   },
   "license": "Apache-2.0",
   "devDependencies": {
-    "@napi-rs/cli": "^2.14.3",
+    "@napi-rs/cli": "^3.11.1",
     "@types/node": "^26.6.11",
     "ava": "^5.2.0"
   },
