@@ -8,6 +8,7 @@ import test from 'ava'
 import {
   PCR_KEYS,
   asOffsetView,
+  derToPem,
   flipByte,
   flipHex,
   loadBindings,
@@ -80,6 +81,17 @@ test('ignores hashAlgorithm and unknown keys on a PCR set', (t) => {
   t.true(attestEnclave(fx.cert, [pcrs], fx.attestationDoc))
 })
 
+// Characterization tests: they pin current behaviour so that a change to it is
+// deliberate. They do not claim the behaviour is ideal.
+
+test('characterization: an empty PCR list skips the PCR check', (t) => {
+  t.true(attestEnclave(fx.cert, [], fx.attestationDoc))
+})
+
+test('characterization: a PCR set with no values skips the PCR check', (t) => {
+  t.true(attestEnclave(fx.cert, [{}], fx.attestationDoc))
+})
+
 // --- Attestation doc integrity --------------------------------------------
 
 for (const position of ['start', 'middle', 'end'] as const) {
@@ -121,6 +133,17 @@ test('rejects a truncated cert', (t) => {
 
 test('rejects an empty cert', (t) => {
   t.false(attestEnclave(Buffer.alloc(0), [fx.pcrs], fx.attestationDoc))
+})
+
+test('characterization: a PEM-encoded cert is rejected (DER only)', (t) => {
+  t.false(attestEnclave(Buffer.from(derToPem(fx.cert)), [fx.pcrs], fx.attestationDoc))
+})
+
+// attestEnclave checks that the attestation doc is bound to the cert. It does not
+// verify the cert's own signature: callers run it from checkServerIdentity, after
+// TLS has validated the chain. The signature is the last field of the DER.
+test("characterization: the cert's own signature is not verified here", (t) => {
+  t.true(attestEnclave(flipByte(fx.cert, fx.cert.length - 1), [fx.pcrs], fx.attestationDoc))
 })
 
 // --- Buffer marshalling ---------------------------------------------------
