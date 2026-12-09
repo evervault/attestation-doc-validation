@@ -101,6 +101,8 @@ jobs:
           path: node-attestation-bindings
       - name: Test (attestation, inputs, worker_threads teardown)
         run: sh scripts/with-faketime.sh yarn test
+      - name: Packaging smoke test (npm pack, install, load, type-check, re-run tests)
+        run: sh scripts/with-faketime.sh yarn smoke:pack
   build_and_test_python:
     runs-on: ubuntu-latest
     steps:
