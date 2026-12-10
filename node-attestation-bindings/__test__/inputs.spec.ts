@@ -90,3 +90,15 @@ test('survives many calls with garbage input', (t) => {
   }
   t.pass()
 })
+
+// Characterization: PCR values must be strings or left out. This matches 1.0.1
+// (napi-rs 2), so callers that pass null keep failing closed, not open.
+test('characterization: a null PCR value throws', (t) => {
+  t.throws(() => attestUntyped(fx.cert, [{ ...fx.pcrs, pcr0: null }], fx.attestationDoc))
+})
+
+test('characterization: an undefined PCR value is treated as not given', (t) => {
+  const withUndefined = attestUntyped(fx.cert, [{ ...fx.pcrs, pcr0: undefined }], fx.attestationDoc)
+  const { pcr0: _omitted, ...withoutPcr0 } = fx.pcrs
+  t.is(withUndefined, attestEnclave(fx.cert, [withoutPcr0], fx.attestationDoc))
+})

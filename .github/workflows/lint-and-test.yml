@@ -103,6 +103,20 @@ jobs:
         run: sh scripts/with-faketime.sh yarn test
       - name: Packaging smoke test (npm pack, install, load, type-check, re-run tests)
         run: sh scripts/with-faketime.sh yarn smoke:pack
+      # The baseline (napi-rs 2) binary aborts on Node 18 when given a non-Buffer,
+      # so the comparison runs on Node 20 and later.
+      - name: Fetch the latest published binary
+        if: ${{ matrix.node != '18' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          cd "$RUNNER_TEMP/baseline"
+          npm pack @evervault/attestation-bindings-linux-x64-gnu@latest --silent
+          tar xzf ./*.tgz
+      - name: Compare behaviour with the latest published release
+        if: ${{ matrix.node != '18' }}
+        run: |
+          sh scripts/with-faketime.sh node test-dist/scripts/compat-check.js \
+            --baseline "$RUNNER_TEMP/baseline/package/evervault-attestation-bindings.linux-x64-gnu.node"
   build_and_test_python:
     runs-on: ubuntu-latest
     steps:

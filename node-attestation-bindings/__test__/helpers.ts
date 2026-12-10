@@ -63,6 +63,11 @@ export function pemToDer(pem: string): Buffer {
   return Buffer.from(body, 'base64')
 }
 
+export function derToPem(der: Buffer): string {
+  const lines = der.toString('base64').match(/.{1,64}/g) ?? []
+  return ['-----BEGIN CERTIFICATE-----', ...lines, '-----END CERTIFICATE-----', ''].join('\n')
+}
+
 interface RawSpec {
   cert: string
   attestationDoc: string
