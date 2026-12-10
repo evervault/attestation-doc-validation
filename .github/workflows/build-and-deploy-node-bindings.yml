@@ -5,11 +5,12 @@ env:
   SUBDIRECTORY: node-attestation-bindings
   MACOSX_DEPLOYMENT_TARGET: '10.13'
 on:
+  push:
+    tags:
+      - 'node/v*'
   # push:
   #   branches:
   #     - main
-  #   tags:
-  #     - 'node/v*'
   #   paths-ignore:
   #     - '**/*.md'
   #     - LICENSE
@@ -38,12 +39,12 @@ jobs:
             target: x86_64-unknown-linux-gnu
             docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-x64
             build:
-              set -e && yarn build --target x86_64-unknown-linux-gnu && strip
+              set -e && rustup update stable && rustup default stable && yarn build --target x86_64-unknown-linux-gnu && strip
               *.node
           - host: ubuntu-latest
             target: x86_64-unknown-linux-musl
             docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-alpine
-            build: set -e && apk add perl openssl && yarn build && strip *.node
+            build: set -e && rustup update stable && rustup default stable && apk add perl openssl && yarn build && strip *.node
           - host: macos-latest
             target: aarch64-apple-darwin
             build: |
@@ -53,7 +54,7 @@ jobs:
             target: aarch64-unknown-linux-gnu
             docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-aarch64
             build:
-              set -e && yarn build --target aarch64-unknown-linux-gnu &&
+              set -e && rustup update stable && rustup default stable && rustup target add aarch64-unknown-linux-gnu && yarn build --target aarch64-unknown-linux-gnu &&
               aarch64-unknown-linux-gnu-strip *.node
           - host: ubuntu-latest
             target: armv7-unknown-linux-gnueabihf
@@ -77,7 +78,7 @@ jobs:
             target: aarch64-unknown-linux-musl
             docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:stable-2023-09-17-alpine
             build:
-              set -e && apk add perl openssl && rustup target add
+              set -e && rustup update stable && rustup default stable && apk add perl openssl && rustup target add
               aarch64-unknown-linux-musl && yarn build --target
               aarch64-unknown-linux-musl &&
               /aarch64-linux-musl-cross/bin/aarch64-linux-musl-strip *.node
@@ -89,7 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Setup node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         if: ${{ !matrix.settings.docker }}
         with:
           node-version: 18
@@ -97,12 +98,13 @@ jobs:
           cache: yarn
           cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
       - name: Install
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         if: ${{ !matrix.settings.docker }}
         with:
+          toolchain: stable
           targets: ${{ matrix.settings.target }}
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -126,7 +128,7 @@ jobs:
       - name: Install dependencies
         run: yarn install
       - name: Setup node x86
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         if: matrix.settings.target == 'i686-pc-windows-msvc'
         with:
           node-version: 18
@@ -174,18 +176,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Setup node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           check-latest: true
           cache: yarn
           cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
-      - uses: davidB/rust-cargo-make@184c522bf8152f601a20749ca36c742b57ba568b
+      - uses: davidB/rust-cargo-make@eb4338cc4e8145107109b722ee749f23e61455f0
       - name: Install dependencies
         working-directory: ${{ env.SUBDIRECTORY }}
         run: yarn install
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-x86_64-unknown-linux-gnu
           path: ${{ env.SUBDIRECTORY }}
@@ -210,25 +212,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Setup node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           check-latest: true
           cache: yarn
           cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
       - name: Setup rust toolchain
-        uses: actions-rs/toolchain@v1
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          override: true
+          toolchain: stable
           components: rustfmt, clippy
-      - uses: davidB/rust-cargo-make@184c522bf8152f601a20749ca36c742b57ba568b
+      - uses: davidB/rust-cargo-make@eb4338cc4e8145107109b722ee749f23e61455f0
       - name: Install dependencies
         working-directory: ${{ env.SUBDIRECTORY }}
         run: |
           yarn config set supportedArchitectures.libc "musl"
           yarn install
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-x86_64-unknown-linux-musl
           path: ${{ env.SUBDIRECTORY }}
@@ -260,7 +262,7 @@ jobs:
           docker run --rm --privileged multiarch/qemu-user-static:register
           --reset
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-aarch64-unknown-linux-gnu
           path: ${{ env.SUBDIRECTORY }}
@@ -298,7 +300,7 @@ jobs:
   #     - uses: actions/checkout@v7
   #     - run: docker run --rm --privileged multiarch/qemu-user-static:register --reset
   #     - name: Download artifacts
-  #       uses: actions/download-artifact@v8.0.1
+  #       uses: actions/download-artifact@v8.0.2
   #       with:
   #         name: bindings-aarch64-unknown-linux-musl
   #         path: ${{ env.SUBDIRECTORY }}
@@ -342,7 +344,7 @@ jobs:
           docker run --rm --privileged multiarch/qemu-user-static:register
           --reset
       - name: Download artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-armv7-unknown-linux-gnueabihf
           path: ${{ env.SUBDIRECTORY }}
@@ -378,7 +380,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Setup node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 18
           check-latest: true
@@ -387,12 +389,12 @@ jobs:
       - name: Install dependencies
         run: yarn install
       - name: Download macOS x64 artifact
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-x86_64-apple-darwin
           path: ${{ env.SUBDIRECTORY }}/artifacts
       - name: Download macOS arm64 artifact
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-aarch64-apple-darwin
           path: ${{ env.SUBDIRECTORY }}/artifacts
@@ -430,7 +432,7 @@ jobs:
             exit 1
           fi
       - name: Setup node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 18
           check-latest: true
@@ -441,12 +443,17 @@ jobs:
         working-directory: ${{ env.SUBDIRECTORY }}
         run: yarn install
       - name: Download all artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           path: ${{ env.SUBDIRECTORY }}/artifacts
       - name: Move artifacts
         working-directory: ${{ env.SUBDIRECTORY }}
         run: yarn artifacts
+      - name: Add LICENSE to all packages
+        working-directory: ${{ env.SUBDIRECTORY }}
+        run: |
+          cp ../LICENSE .
+          for dir in npm/*/; do cp ../LICENSE "$dir"; done
       - name: List packages
         working-directory: ${{ env.SUBDIRECTORY }}
         run: ls -R ./npm

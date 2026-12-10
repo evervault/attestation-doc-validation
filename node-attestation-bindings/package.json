@@ -1,6 +1,6 @@
 {
   "name": "@evervault/attestation-bindings",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "main": "index.js",
   "types": "index.d.ts",
   "napi": {
@@ -19,10 +19,10 @@
       ]
     }
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "devDependencies": {
     "@napi-rs/cli": "^2.14.3",
-    "@types/node": "^20.11.5",
+    "@types/node": "^26.6.11",
     "ava": "^5.2.0"
   },
   "ava": {
@@ -31,7 +31,7 @@
   },
   "resolutions": {
     "picomatch": "2.3.2",
-    "brace-expansion": "2.0.3",
+    "brace-expansion": "2.1.8",
     "lodash": "4.18.0",
     "tar@>=7.0.0 <7.5.21": "^7.5.21"
   },

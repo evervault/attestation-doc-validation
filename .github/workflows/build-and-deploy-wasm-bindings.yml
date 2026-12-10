@@ -57,7 +57,7 @@ jobs:
           target: wasm32-unknown-unknown
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 18
           registry-url: 'https://registry.npmjs.org/'
@@ -72,6 +72,9 @@ jobs:
             --out-name index \
             --release \
             --target web
+
+      - name: Add LICENSE to package
+        run: cp LICENSE wasm-attestation-bindings/pkg/
 
       - name: Publish to NPM
         run: npm publish --access public
