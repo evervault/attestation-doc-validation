@@ -9,6 +9,10 @@ export type PcrKey = 'pcr0' | 'pcr1' | 'pcr2' | 'pcr8'
 
 export const PCR_KEYS: readonly PcrKey[] = ['pcr0', 'pcr1', 'pcr2', 'pcr8']
 
+// How a worker_thread in the worker tests ends: it exits by itself, or it
+// stays busy and the parent has to call worker.terminate().
+export type Teardown = 'natural-exit' | 'terminate'
+
 const PACKAGE_NAME = '@evervault/attestation-bindings'
 
 // Tests are compiled into test-dist/, so walk up to the package root instead of
