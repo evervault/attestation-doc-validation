@@ -1,7 +1,7 @@
 use attestation_doc_validation::attestation_doc::{validate_expected_pcrs, PCRProvider};
 use attestation_doc_validation::{parse_cert, validate_attestation_doc_against_cert};
 
-use napi::JsBuffer;
+use napi::bindgen_prelude::Buffer;
 use napi_derive::napi;
 
 #[napi(object)]
@@ -33,21 +33,19 @@ impl PCRProvider for NodePCRs {
 
 /// A client can call out to `<enclave-url>/.well-known/attestation` to fetch the attestation doc from the Enclave
 /// The fetched attestation doc will have the public key of the domain's cert embedded inside it along with an expiry
-#[napi]
+///
+/// Arguments of the wrong type make the call throw before this function runs.
+// `strict` type-checks every argument before converting it. Without it, a
+// non-Buffer reaches `napi_get_buffer_info`, which aborts the process on Node 18.
+// #[napi] functions take their arguments by value.
+#[allow(clippy::needless_pass_by_value)]
+#[napi(strict)]
 fn attest_enclave(
-  cert: JsBuffer,
+  cert: Buffer,
   expected_pcrs_list: Vec<NodePCRs>,
-  attestation_doc: JsBuffer,
+  attestation_doc: Buffer,
 ) -> bool {
-  let cert_val = match cert.into_value() {
-    Ok(cert_value) => cert_value,
-    Err(e) => {
-      eprintln!("Failed to access cert value passed from node to rust: {e}");
-      return false;
-    }
-  };
-
-  let parsed_cert = match parse_cert(cert_val.as_ref()) {
+  let parsed_cert = match parse_cert(cert.as_ref()) {
     Ok(parsed_cert) => parsed_cert,
     Err(e) => {
       eprintln!("Failed to parse provided cert: {e}");
@@ -55,17 +53,9 @@ fn attest_enclave(
     }
   };
 
-  let attestation_doc_value = match attestation_doc.into_value() {
-    Ok(attestation_doc) => attestation_doc,
-    Err(e) => {
-      eprintln!("Failed to access attestation doc value passed from node to rust: {e}");
-      return false;
-    }
-  };
-
   let validated_attestation_doc = match validate_attestation_doc_against_cert(
     &parsed_cert,
-    attestation_doc_value.as_ref(),
+    attestation_doc.as_ref(),
   ) {
     Ok(attestation_doc) => attestation_doc,
     Err(e) => {
