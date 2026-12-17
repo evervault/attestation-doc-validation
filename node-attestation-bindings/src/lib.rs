@@ -1,7 +1,5 @@
 use attestation_doc_validation::attestation_doc::{validate_expected_pcrs, PCRProvider};
-use attestation_doc_validation::{
-  parse_cert, validate_attestation_doc_against_cert,
-};
+use attestation_doc_validation::{parse_cert, validate_attestation_doc_against_cert};
 
 use napi::JsBuffer;
 use napi_derive::napi;

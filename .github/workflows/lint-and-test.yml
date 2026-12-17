@@ -5,6 +5,7 @@ on:
       - node-attestation-bindings/**
       - python-attestation-bindings/**
       - .github/workflows/lint-and-test.yml
+      - Cargo.lock
       - test-data/**
       - test-specs/**
 name: Lint and Test
@@ -29,24 +30,77 @@ jobs:
         run: wasm-pack build ./wasm-attestation-bindings -s evervault --out-name index
         env:
           RUST_BACKTRACE: full
-  lint_and_test_node:
+  lint_and_build_node:
+    name: Node bindings - lint and build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: node-attestation-bindings
     steps:
       - uses: actions/checkout@v7
       - name: Setup node
         uses: actions/setup-node@v7
         with:
+          # @napi-rs/cli needs Node >= 20.12 to run.
           node-version: '24'
           check-latest: true
           cache: yarn
           cache-dependency-path: ./node-attestation-bindings/yarn.lock
       - uses: davidB/rust-cargo-make@eb4338cc4e8145107109b722ee749f23e61455f0
+      - name: Install dependencies (fails if yarn.lock is out of date)
+        run: yarn install --immutable
+      - name: Clippy
+        run: cargo make lint
+      - name: Rustfmt
+        run: cargo make format
+      - name: Build
+        run: yarn build
+      - name: Check the generated loader and typings are committed
+        run: |
+          if ! git diff --exit-code -- index.js index.d.ts; then
+            echo "::error::index.js or index.d.ts is out of date. Run 'yarn build' in node-attestation-bindings and commit the result."
+            exit 1
+          fi
+      - name: Type-check tests and scripts
+        run: yarn typecheck
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: node-bindings-linux-x64-gnu
+          path: node-attestation-bindings/evervault-attestation-bindings.*.node
+          if-no-files-found: error
+  test_node:
+    name: Node bindings - test on node@${{ matrix.node }}
+    needs: lint_and_build_node
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in step with "engines" in package.json.
+        node: ['18', '20', '22', '24']
+    defaults:
+      run:
+        working-directory: node-attestation-bindings
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+          cache: yarn
+          cache-dependency-path: ./node-attestation-bindings/yarn.lock
       - name: Install dependencies
-        working-directory: node-attestation-bindings
-        run: yarn install
-      - name: Test node bindings
-        working-directory: node-attestation-bindings
-        run: cargo make test
+        run: yarn install --immutable
+      - name: Download binary
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: node-bindings-linux-x64-gnu
+          path: node-attestation-bindings
+      - name: Test (attestation, inputs, worker_threads teardown)
+        run: sh scripts/with-faketime.sh yarn test
   build_and_test_python:
     runs-on: ubuntu-latest
     steps:
