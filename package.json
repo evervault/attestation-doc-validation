@@ -1,0 +1,20 @@
+{
+  "name": "attestation-doc-validation",
+  "private": true,
+  "description": "Workspace root for the JavaScript bindings to the attestation doc validation crate",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/evervault/attestation-doc-validation.git"
+  },
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "pnpm -r --if-present run build",
+    "test": "pnpm -r --if-present run test",
+    "typecheck": "pnpm -r --if-present run typecheck"
+  },
+  "engines": {
+    "node": "24.x",
+    "pnpm": ">=12.29.0"
+  },
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871"
+}

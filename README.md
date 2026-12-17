@@ -12,7 +12,27 @@ This repo contains several projects relating to the Remote Attestation Protocol 
 
 To get up and running with this project you'll need `rust`, `node`, `clippy`, `rustfmt`, and `cargo-make` installed.
 
-There is more setup required to work with the python bindings. Please see the [python setup guide](#python-setup-guide) for details.
+There is more setup required to work with the node and python bindings. Please see the [node setup guide](#node-setup-guide) and the [python setup guide](#python-setup-guide) for details.
+
+## Node Setup Guide
+
+The node bindings use [pnpm](https://pnpm.io). The root `package.json` pins the pnpm version in `packageManager`, and `.nvmrc` pins the Node version. Install the Node version from `.nvmrc` and any pnpm 12 release. pnpm switches itself to the pinned version.
+
+Install dependencies from the repository root. The install fails on a Node version other than the one in `.nvmrc`:
+
+```sh
+pnpm install
+```
+
+Then build and test the bindings:
+
+```sh
+cd node-attestation-bindings
+pnpm run build
+pnpm run test:portable
+```
+
+`pnpm test` runs the full suite. Its attestation tests need the clock faked to a date when the fixtures were valid, so they pass only on Linux, through `cargo make test_prebuilt`.
 
 ## Python Setup Guide
 

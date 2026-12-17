@@ -1,0 +1,13 @@
+packages:
+  - 'node-attestation-bindings'
+
+# Refuse to install under a Node or pnpm that the root package.json "engines"
+# does not allow. Install on the Node in .nvmrc; CI switches to the Node under
+# test only after the install.
+engineStrict: true
+
+overrides:
+  picomatch: '2.3.2'
+  brace-expansion: '2.1.8'
+  lodash: '4.18.0'
+  'tar@>=7.0.0 <7.5.21': '^7.5.21'
