@@ -6,6 +6,13 @@ packages:
 # test only after the install.
 engineStrict: true
 
+# Supply-chain policies, as in our other pnpm repositories: refuse a version
+# published less than 7 days ago, a transitive dependency from git or a tarball
+# URL, and a version with weaker provenance than an earlier one.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+
 overrides:
   picomatch: '2.3.2'
   brace-expansion: '2.1.8'
