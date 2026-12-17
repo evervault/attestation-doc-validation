@@ -37,12 +37,6 @@
     ],
     "timeout": "3m"
   },
-  "resolutions": {
-    "picomatch": "2.3.2",
-    "brace-expansion": "2.1.8",
-    "lodash": "4.18.0",
-    "tar@>=7.0.0 <7.5.21": "^7.5.21"
-  },
   "engines": {
     "node": ">= 18"
   },
@@ -52,15 +46,14 @@
     "build:debug": "napi build --platform",
     "build:test": "tsc -p tsconfig.json",
     "prepublishOnly": "napi pre-publish -t npm --no-gh-release",
-    "test": "yarn build:test && ava",
-    "test:portable": "yarn build:test && ava test-dist/__test__/inputs.spec.js test-dist/__test__/worker.spec.js",
-    "smoke:pack": "yarn build:test && node test-dist/scripts/pack-smoke.js",
+    "test": "pnpm run build:test && ava",
+    "test:portable": "pnpm run build:test && ava test-dist/__test__/inputs.spec.js test-dist/__test__/worker.spec.js",
+    "smoke:pack": "pnpm run build:test && node test-dist/scripts/pack-smoke.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "universal": "napi universalize",
     "version": "napi version",
-    "smoke:release-layout": "yarn build:test && node test-dist/scripts/verify-release-layout.js"
+    "smoke:release-layout": "pnpm run build:test && node test-dist/scripts/verify-release-layout.js"
   },
-  "packageManager": "yarn@3.3.1",
   "repository": "https://github.com/evervault/attestation-doc-validation",
   "description": "Node bindings to the Evervault attestation doc validation crate"
 }

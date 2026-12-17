@@ -15,6 +15,10 @@ on:
     paths:
       - node-attestation-bindings/**
       - .github/workflows/build-and-deploy-node-bindings.yml
+      - .nvmrc
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
       - Cargo.lock
       - test-data/**
       - test-specs/**
@@ -32,38 +36,38 @@ jobs:
         settings:
           - host: macos-latest
             target: x86_64-apple-darwin
-            build: yarn build --target x86_64-apple-darwin --strip
+            build: pnpm run build --target x86_64-apple-darwin --strip
           - host: macos-latest
             target: aarch64-apple-darwin
-            build: yarn build --target aarch64-apple-darwin --strip
+            build: pnpm run build --target aarch64-apple-darwin --strip
           - host: windows-latest
             target: x86_64-pc-windows-msvc
-            build: yarn build --target x86_64-pc-windows-msvc
+            build: pnpm run build --target x86_64-pc-windows-msvc
           - host: windows-latest
             target: i686-pc-windows-msvc
-            build: yarn build --target i686-pc-windows-msvc
+            build: pnpm run build --target i686-pc-windows-msvc
           - host: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            build: yarn build --target x86_64-unknown-linux-gnu --use-napi-cross --strip
+            build: pnpm run build --target x86_64-unknown-linux-gnu --use-napi-cross --strip
           - host: ubuntu-latest
             target: aarch64-unknown-linux-gnu
             # ring's assembly needs __ARM_ARCH, which the napi cross GCC does not define for it.
-            build: CFLAGS_aarch64_unknown_linux_gnu="-D__ARM_ARCH=8" yarn build --target aarch64-unknown-linux-gnu --use-napi-cross --strip
+            build: CFLAGS_aarch64_unknown_linux_gnu="-D__ARM_ARCH=8" pnpm run build --target aarch64-unknown-linux-gnu --use-napi-cross --strip
           - host: ubuntu-latest
             target: armv7-unknown-linux-gnueabihf
-            build: yarn build --target armv7-unknown-linux-gnueabihf --use-napi-cross --strip
+            build: pnpm run build --target armv7-unknown-linux-gnueabihf --use-napi-cross --strip
           - host: ubuntu-latest
             target: x86_64-unknown-linux-musl
-            build: yarn build --target x86_64-unknown-linux-musl -x --strip
+            build: pnpm run build --target x86_64-unknown-linux-musl -x --strip
           - host: ubuntu-latest
             target: aarch64-unknown-linux-musl
-            build: yarn build --target aarch64-unknown-linux-musl -x --strip
+            build: pnpm run build --target aarch64-unknown-linux-musl -x --strip
           - host: ubuntu-latest
             target: aarch64-linux-android
-            build: yarn build --target aarch64-linux-android --strip
+            build: pnpm run build --target aarch64-linux-android --strip
           - host: ubuntu-latest
             target: armv7-linux-androideabi
-            build: yarn build --target armv7-linux-androideabi --strip
+            build: pnpm run build --target armv7-linux-androideabi --strip
     name: Build ${{ matrix.settings.target }}
     runs-on: ${{ matrix.settings.host }}
     timeout-minutes: 45
@@ -72,14 +76,12 @@ jobs:
         working-directory: ${{ env.SUBDIRECTORY }}
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          # @napi-rs/cli 3 needs Node >= 20.12 to run.
-          node-version: 24
-          check-latest: true
-          cache: yarn
-          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
+          node-version-file: .nvmrc
+          cache: pnpm
       - name: Install Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -109,7 +111,7 @@ jobs:
         with:
           tool: cargo-zigbuild
       - name: Install dependencies
-        run: yarn install --immutable
+        run: pnpm install --frozen-lockfile
       - name: Build
         run: ${{ matrix.settings.build }}
         shell: bash
@@ -144,17 +146,17 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          node-version: 24
-          cache: yarn
-          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
+          node-version-file: .nvmrc
+          cache: pnpm
       - name: Install dependencies and compile tests
         working-directory: ${{ env.SUBDIRECTORY }}
         run: |
-          yarn install --immutable
-          yarn build:test
+          pnpm install --frozen-lockfile
+          pnpm run build:test
       - name: Download artifact
         uses: actions/download-artifact@v8.0.2
         with:
@@ -232,25 +234,31 @@ jobs:
         working-directory: ${{ env.SUBDIRECTORY }}
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Install on the Node in .nvmrc (engineStrict refuses any other), then
+      # switch to the Node under test.
+      - name: Setup node under test
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           check-latest: true
           architecture: ${{ matrix.settings.architecture }}
-          cache: yarn
-          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
-      - name: Install dependencies
-        run: yarn install --immutable
       - name: Download artifact
         uses: actions/download-artifact@v8.0.2
         with:
           name: bindings-${{ matrix.settings.target }}
           path: ${{ env.SUBDIRECTORY }}
       - name: Test (portable suite)
-        run: yarn test:portable
+        run: pnpm run test:portable
       - name: Packaging smoke test (portable suite)
-        run: yarn smoke:pack --portable
+        run: pnpm run smoke:pack --portable
 
   universal-macOS:
     name: Build and test universal macOS binary
@@ -262,15 +270,14 @@ jobs:
         working-directory: ${{ env.SUBDIRECTORY }}
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          node-version: 24
-          check-latest: true
-          cache: yarn
-          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
+          node-version-file: .nvmrc
+          cache: pnpm
       - name: Install dependencies
-        run: yarn install --immutable
+        run: pnpm install --frozen-lockfile
       # `napi universalize` reads the per-arch binaries from the package root.
       - name: Download macOS x64 artifact
         uses: actions/download-artifact@v8.0.2
@@ -283,14 +290,14 @@ jobs:
           name: bindings-aarch64-apple-darwin
           path: ${{ env.SUBDIRECTORY }}
       - name: Combine binaries
-        run: yarn universal
+        run: pnpm run universal
       - name: Test the universal binary on its own
         run: |
           mkdir ../per-arch
           mv ${{ env.APP_NAME }}.darwin-x64.node ${{ env.APP_NAME }}.darwin-arm64.node ../per-arch/
           lipo -info ${{ env.APP_NAME }}.darwin-universal.node
-          yarn test:portable
-          yarn smoke:pack --abi darwin-universal --portable
+          pnpm run test:portable
+          pnpm run smoke:pack --abi darwin-universal --portable
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
@@ -321,22 +328,21 @@ jobs:
             echo "::error::Tag version $TAG_VERSION does not match package.json version $PACKAGE_VERSION"
             exit 1
           fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          node-version: 24
-          check-latest: true
-          cache: yarn
-          cache-dependency-path: ./${{ env.SUBDIRECTORY }}/yarn.lock
+          node-version-file: .nvmrc
+          cache: pnpm
           registry-url: https://registry.npmjs.org/
       - name: Install dependencies
-        run: yarn install --immutable
+        run: pnpm install --frozen-lockfile
       - name: Download all artifacts
         uses: actions/download-artifact@v8.0.2
         with:
           path: ${{ env.SUBDIRECTORY }}/artifacts
       - name: Move artifacts into the npm packages
-        run: yarn artifacts
+        run: pnpm run artifacts
       - name: Add LICENSE to all packages
         run: |
           cp ../LICENSE .
@@ -344,9 +350,9 @@ jobs:
       # Sets versions and optionalDependencies exactly as the real publish will,
       # without publishing anything.
       - name: Prepare platform packages
-        run: yarn napi pre-publish -t npm --no-gh-release --skip-optional-publish
+        run: pnpm exec napi pre-publish -t npm --no-gh-release --skip-optional-publish
       - name: Verify release layout
-        run: yarn smoke:release-layout
+        run: pnpm run smoke:release-layout
       - name: Packaging smoke test of the assembled linux-x64-gnu package (full suite)
         run: sh scripts/with-faketime.sh node test-dist/scripts/pack-smoke.js --abi linux-x64-gnu
       - name: Fetch the latest published binary
