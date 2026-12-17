@@ -16,19 +16,25 @@ command = "cargo"
 args = ["clean"]
 
 [tasks.install_deps]
-command = "yarn"
-args = ["install", "--immutable"]
+command = "pnpm"
+args = ["install", "--frozen-lockfile"]
 
 [tasks.build]
 dependencies = ["clean", "install_deps"]
-command = "yarn"
+command = "pnpm"
 args = ["run", "build"]
 
+[tasks.build_test]
+command = "pnpm"
+args = ["run", "build:test"]
+
 # Run the test suite against an already-built binary, with the clock faked to a
-# date when the fixtures were valid. Linux only.
+# date when the fixtures were valid. Linux only. ava runs directly under
+# libfaketime, not through pnpm, so pnpm never sees the 2023 clock.
 [tasks.test_prebuilt]
+dependencies = ["build_test"]
 command = "sh"
-args = ["scripts/with-faketime.sh", "yarn", "test"]
+args = ["scripts/with-faketime.sh", "node", "node_modules/ava/entrypoints/cli.mjs"]
 
 [tasks.smoke_pack]
 command = "sh"

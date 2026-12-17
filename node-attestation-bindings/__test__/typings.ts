@@ -1,5 +1,5 @@
-// Compile-time checks on the generated index.d.ts. `yarn typecheck` (part of
-// `yarn test`) fails if a regenerated index.d.ts changes the public types in a
+// Compile-time checks on the generated index.d.ts. `pnpm run typecheck` (part of
+// `pnpm test`) fails if a regenerated index.d.ts changes the public types in a
 // way that breaks TypeScript consumers. This file is never run.
 import type { NodePcRs, attestEnclave as AttestEnclave } from '../index'
 
