@@ -349,6 +349,17 @@ jobs:
         run: yarn smoke:release-layout
       - name: Packaging smoke test of the assembled linux-x64-gnu package (full suite)
         run: sh scripts/with-faketime.sh node test-dist/scripts/pack-smoke.js --abi linux-x64-gnu
+      - name: Fetch the latest published binary
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          cd "$RUNNER_TEMP/baseline"
+          npm pack @evervault/attestation-bindings-linux-x64-gnu@latest --silent
+          tar xzf ./*.tgz
+      - name: Compare behaviour with the latest published release
+        run: |
+          sh scripts/with-faketime.sh node test-dist/scripts/compat-check.js \
+            --baseline "$RUNNER_TEMP/baseline/package/evervault-attestation-bindings.linux-x64-gnu.node" \
+            --candidate npm/linux-x64-gnu/${{ env.APP_NAME }}.linux-x64-gnu.node
       - name: List packages
         run: ls -R ./npm
       - name: Publish dry run
