@@ -8,13 +8,14 @@
 // These tests do not depend on the clock: each worker's result must match the
 // result from the main thread, whatever that result is.
 import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import test from 'ava'
 
-import { loadBindings, loadValidFixture } from './helpers'
+import { loadBindings, loadValidFixture } from './helpers.js'
 
-const HOST = join(__dirname, 'fixtures', 'worker-host.js')
+const HOST = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'worker-host.js')
 const TIMEOUT_MS = 60_000
 
 const { attestEnclave } = loadBindings()
