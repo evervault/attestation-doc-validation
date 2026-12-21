@@ -135,11 +135,13 @@ jobs:
           - aarch64-unknown-linux-musl
           - armv7-unknown-linux-gnueabihf
         # Keep in step with "engines" in package.json.
-        node: ['22', '24', '26']
+        node: ['18', '22', '24', '26']
         exclude:
-          # No official armv7 images for Node 24.
+          # No official armv7 images for Node 24 or 26.
           - target: armv7-unknown-linux-gnueabihf
             node: '24'
+          - target: armv7-unknown-linux-gnueabihf
+            node: '26'
     runs-on: ${{ contains(matrix.target, 'aarch64') && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
