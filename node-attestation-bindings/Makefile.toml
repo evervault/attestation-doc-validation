@@ -34,7 +34,7 @@ args = ["run", "build:test"]
 [tasks.test_prebuilt]
 dependencies = ["build_test"]
 command = "sh"
-args = ["scripts/with-faketime.sh", "node", "node_modules/ava/entrypoints/cli.mjs"]
+args = ["scripts/with-faketime.sh", "node", "node_modules/ava/entrypoints/cli.js"]
 
 [tasks.smoke_pack]
 command = "sh"

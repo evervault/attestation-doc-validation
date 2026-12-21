@@ -6,7 +6,7 @@
 // non-Buffer argument and v3 throws, so the tests accept either.
 import test from 'ava'
 
-import { asOffsetView, loadBindings, loadValidFixture, outcome, type Pcrs } from './helpers'
+import { asOffsetView, loadBindings, loadValidFixture, outcome, type Pcrs } from './helpers.js'
 
 const { attestEnclave } = loadBindings()
 const fx = loadValidFixture()

@@ -12,6 +12,6 @@
     "sourceMap": true,
     "skipLibCheck": true
   },
-  "include": ["__test__/**/*.ts", "scripts/**/*.ts", "index.d.ts"],
+  "include": ["__test__/**/*.ts", "__test__/**/*.mts", "scripts/**/*.ts", "index.d.ts"],
   "exclude": ["scripts/consumer-template"]
 }

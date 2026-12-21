@@ -16,7 +16,7 @@ import {
   loadSpecs,
   loadValidFixture,
   type Pcrs,
-} from './helpers'
+} from './helpers.js'
 
 const { attestEnclave } = loadBindings()
 const fx = loadValidFixture()
