@@ -9,7 +9,7 @@ updates:
     schedule:
       interval: monthly
   - package-ecosystem: npm
-    directory: '/node-attestation-bindings'
+    directory: '/'
     schedule:
       interval: monthly
   - package-ecosystem: pip
