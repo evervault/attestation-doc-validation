@@ -29,7 +29,7 @@
     "@napi-rs/cli": "^3.6.2",
     "@types/node": "^26.6.11",
     "ava": "^5.2.0",
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "ava": {
     "files": [
