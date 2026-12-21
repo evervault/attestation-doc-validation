@@ -174,9 +174,9 @@ function main(): void {
     step(`running the ${portable ? 'portable' : 'full'} test suite against the installed package`)
     const entry = require.resolve(mainManifest.name, { paths: [consumer] })
     const specs = portable
-      ? ['test-dist/__test__/inputs.spec.js', 'test-dist/__test__/worker.spec.js']
+      ? ['test-dist/__test__/inputs.spec.mjs', 'test-dist/__test__/worker.spec.mjs']
       : []
-    run(process.execPath, [join(PACKAGE_ROOT, 'node_modules', 'ava', 'entrypoints', 'cli.mjs'), ...specs], {
+    run(process.execPath, [join(PACKAGE_ROOT, 'node_modules', 'ava', 'entrypoints', 'cli.js'), ...specs], {
       cwd: PACKAGE_ROOT,
       stdio: 'inherit',
       env: { ...process.env, ATTESTATION_BINDINGS_ENTRY: entry },

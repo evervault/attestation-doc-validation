@@ -33,7 +33,7 @@
   },
   "ava": {
     "files": [
-      "test-dist/__test__/**/*.spec.js"
+      "test-dist/__test__/**/*.spec.mjs"
     ],
     "timeout": "3m"
   },
@@ -47,7 +47,7 @@
     "build:test": "tsc -p tsconfig.json",
     "prepublishOnly": "napi pre-publish -t npm --no-gh-release",
     "test": "pnpm run build:test && ava",
-    "test:portable": "pnpm run build:test && ava test-dist/__test__/inputs.spec.js test-dist/__test__/worker.spec.js",
+    "test:portable": "pnpm run build:test && ava test-dist/__test__/inputs.spec.mjs test-dist/__test__/worker.spec.mjs",
     "smoke:pack": "pnpm run build:test && node test-dist/scripts/pack-smoke.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "universal": "napi universalize",
