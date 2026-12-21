@@ -105,7 +105,7 @@ jobs:
           version: 0.15.2
       - name: Install cargo-zigbuild
         if: ${{ contains(matrix.settings.target, 'musl') }}
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
