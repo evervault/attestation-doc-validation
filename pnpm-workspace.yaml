@@ -1,0 +1,20 @@
+packages:
+  - 'node-attestation-bindings'
+
+# Refuse to install under a Node or pnpm that the root package.json "engines"
+# does not allow. Install on the Node in .nvmrc; CI switches to the Node under
+# test only after the install.
+engineStrict: true
+
+# Supply-chain policies, as in our other pnpm repositories: refuse a version
+# published less than 7 days ago, a transitive dependency from git or a tarball
+# URL, and a version with weaker provenance than an earlier one.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+
+overrides:
+  picomatch: '2.3.2'
+  brace-expansion: '2.1.8'
+  lodash: '4.18.0'
+  'tar@>=7.0.0 <7.5.21': '^7.5.21'
