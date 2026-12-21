@@ -38,7 +38,7 @@ args = ["scripts/with-faketime.sh", "node", "node_modules/ava/entrypoints/cli.mj
 
 [tasks.smoke_pack]
 command = "sh"
-args = ["scripts/with-faketime.sh", "yarn", "smoke:pack"]
+args = ["scripts/with-faketime.sh", "pnpm", "run", "smoke:pack"]
 
 [tasks.test]
 dependencies = ["build", "test_prebuilt"]
