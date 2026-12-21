@@ -4,7 +4,7 @@ edition = "2021"
 name = "wasm-attestation-bindings"
 license = "Apache-2.0"
 publish = false
-version = "0.3.2"
+version = "0.4.0"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
