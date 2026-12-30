@@ -252,6 +252,7 @@ pub(super) fn validate_attestation_document_structure(
 #[cfg(test)]
 mod test {
     use super::*;
+    use crate::{cert::parse_der_cert, nsm::PublicKey};
 
     #[test]
     fn validate_valid_attestation_doc_structure() {
@@ -308,5 +309,40 @@ mod test {
         let (_, decoded_ad) = decode_attestation_document(&sample_cose_sign_1_bytes).unwrap();
         let pcrs = get_pcrs(&decoded_ad).unwrap();
         assert_eq!(pcrs, expected_pcrs);
+    }
+
+    // Validates the signature over the AD with the public key of the certificate embedded in it. The certificate itself
+    // is not checked, so this does not depend on the current time.
+    fn validate_signature(cose_sign_1_bytes: &[u8]) -> AttestationResult<()> {
+        let (cose_sign_1, decoded_ad) = decode_attestation_document(cose_sign_1_bytes).unwrap();
+        let cert = parse_der_cert(&decoded_ad.certificate).unwrap();
+        let public_key: PublicKey = cert.public_key().try_into().unwrap();
+        validate_cose_signature::<CryptoClient>(&public_key, &cose_sign_1)
+    }
+
+    #[test]
+    fn validate_cose_signature_rejects_tampering() {
+        let valid = std::fs::read(std::path::Path::new(
+            "../test-data/beta/valid-attestation-doc-bytes",
+        ))
+        .unwrap();
+        assert!(validate_signature(&valid).is_ok());
+
+        // The last 96 bytes are the ES384 signature: r, then s
+        let r = valid.len() - 96;
+        let s = valid.len() - 48;
+        let pcr_0 = hex::decode("f4d48b81a460c9916d1e685119074bf2").unwrap();
+        let payload = valid
+            .windows(pcr_0.len())
+            .position(|window| window == pcr_0)
+            .unwrap();
+        for index in [payload, r, s, valid.len() - 1] {
+            let mut tampered = valid.clone();
+            tampered[index] ^= 1;
+            assert!(matches!(
+                validate_signature(&tampered),
+                Err(AttestationError::InvalidCoseSignature)
+            ));
+        }
     }
 }
